@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Penjadwalan Hemodialisis</title>
+<style>
+:root{
+  --primary:#167c80; --secondary:#e9f7f6; --bg:#f5f8fa; --text:#18343a;
+  --muted:#6c7d82; --border:#dce7e9; --danger:#c0392b; --warning:#c77d00;
+  --success:#198754; --white:#fff;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--text)}
+header{background:linear-gradient(135deg,#0d686d,#24979a);color:#fff;padding:24px 5%;display:flex;justify-content:space-between;align-items:center;gap:20px}
+header h1{margin:0 0 6px;font-size:26px}
+header p{margin:0;opacity:.9}
+.badge{background:rgba(255,255,255,.16);padding:10px 14px;border-radius:12px;font-size:13px}
+.container{max-width:1250px;margin:25px auto;padding:0 20px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.card{background:#fff;border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:0 3px 12px rgba(25,60,65,.06)}
+.card .label{color:var(--muted);font-size:13px}.card .value{font-size:30px;font-weight:750;margin-top:8px}.card small{color:var(--muted)}
+.alert{background:#fff7e6;border:1px solid #ffd88a;border-left:5px solid var(--warning);padding:15px 18px;border-radius:12px;margin-bottom:20px}
+.alert strong{color:#805200}.alert ul{margin:8px 0 0 18px;padding:0}
+.panel{background:#fff;border:1px solid var(--border);border-radius:16px;padding:20px;box-shadow:0 3px 12px rgba(25,60,65,.06);margin-bottom:20px}
+.panel h2{font-size:19px;margin:0 0 16px}
+.filters{display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr auto;gap:10px;margin-bottom:16px}
+input,select,button{font:inherit}
+input,select{border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:#fff;color:var(--text)}
+button{border:0;border-radius:10px;padding:10px 14px;background:var(--primary);color:#fff;cursor:pointer}
+button.secondary{background:#edf4f5;color:var(--text)}
+.table-wrap{overflow:auto}
+table{width:100%;border-collapse:collapse;min-width:950px}
+th,td{padding:12px 10px;border-bottom:1px solid #edf1f2;text-align:left;font-size:13px}
+th{background:#f6fafb;color:#51656a;position:sticky;top:0}
+.status{display:inline-block;padding:5px 9px;border-radius:999px;font-size:11px;font-weight:700}
+.status.terjadwal{background:#e7f6ed;color:#167346}.status.proses{background:#e8f1ff;color:#1e5ca8}
+.status.selesai{background:#eef0f1;color:#58676b}.status.batal{background:#fdeceb;color:#a32f26}
+.session{display:inline-block;padding:4px 8px;border-radius:7px;background:var(--secondary);color:#17676a;font-weight:700}
+.machine{font-weight:700}
+.footer-note{color:var(--muted);font-size:12px;text-align:center;padding:8px}
+@media(max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}.filters{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.cards{grid-template-columns:1fr}.filters{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Dashboard Penjadwalan Hemodialisis</h1>
+    <p>Prototype jadwal sesi pagi dan sesi siang</p>
+  </div>
+  <div class="badge">Data sintetis • 16 pasien • 6 mesin HD</div>
+</header>
+
+<main class="container">
+  <section class="cards">
+    <div class="card"><div class="label">Total Pasien Hari Ini</div><div class="value" id="totalPatients">0</div><small>Pasien terjadwal</small></div>
+    <div class="card"><div class="label">Mesin Digunakan</div><div class="value" id="usedMachines">0/6</div><small>Mesin aktif hari ini</small></div>
+    <div class="card"><div class="label">Sesi Pagi</div><div class="value" id="morningCount">0</div><small>07.00–11.00</small></div>
+    <div class="card"><div class="label">Sesi Siang</div><div class="value" id="afternoonCount">0</div><small>13.00–17.00</small></div>
+  </section>
+
+  <section class="alert" id="alertBox">
+    <strong>⚠ Peringatan otomatis</strong>
+    <ul id="alertList"></ul>
+  </section>
+
+  <section class="panel">
+    <h2>Filter Jadwal</h2>
+    <div class="filters">
+      <input id="search" type="search" placeholder="Cari nama / ID pasien...">
+      <select id="sessionFilter"><option value="">Semua sesi</option><option>Pagi</option><option>Siang</option></select>
+      <select id="statusFilter"><option value="">Semua status</option><option>Terjadwal</option><option>Proses</option><option>Selesai</option><option>Batal</option></select>
+      <select id="machineFilter"><option value="">Semua mesin</option><option>HD-01</option><option>HD-02</option><option>HD-03</option><option>HD-04</option><option>HD-05</option><option>HD-06</option></select>
+      <button class="secondary" onclick="resetFilter()">Reset</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Jadwal Hemodialisis Hari Ini</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>No</th><th>ID Pasien</th><th>Nama Pasien</th><th>Usia</th><th>Sesi</th>
+            <th>Jam</th><th>Mesin</th><th>Durasi</th><th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="scheduleBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="footer-note">Prototype untuk tugas Dashboard Penjadwalan HD • Seluruh data pasien pada halaman ini adalah data sintetis.</div>
+</main>
+
+<script>
+const schedules = [
+ {id:"P001",name:"Andi Pratama",age:52,session:"Pagi",time:"07.00",machine:"HD-01",duration:"4 jam",status:"Selesai"},
+ {id:"P002",name:"Budi Santoso",age:61,session:"Pagi",time:"07.00",machine:"HD-02",duration:"4 jam",status:"Proses"},
+ {id:"P003",name:"Citra Lestari",age:48,session:"Pagi",time:"07.15",machine:"HD-03",duration:"4 jam",status:"Terjadwal"},
+ {id:"P004",name:"Dedi Kurniawan",age:57,session:"Pagi",time:"07.15",machine:"HD-04",duration:"4 jam",status:"Terjadwal"},
+ {id:"P005",name:"Eka Wulandari",age:45,session:"Pagi",time:"07.30",machine:"HD-05",duration:"4 jam",status:"Terjadwal"},
+ {id:"P006",name:"Fajar Hidayat",age:64,session:"Pagi",time:"07.30",machine:"HD-06",duration:"4 jam",status:"Batal"},
+ {id:"P007",name:"Gita Permata",age:50,session:"Pagi",time:"08.00",machine:"HD-01",duration:"4 jam",status:"Terjadwal"},
+ {id:"P008",name:"Hendra Wijaya",age:59,session:"Pagi",time:"08.00",machine:"HD-02",duration:"4 jam",status:"Terjadwal"},
+ {id:"P009",name:"Intan Sari",age:42,session:"Siang",time:"13.00",machine:"HD-03",duration:"4 jam",status:"Terjadwal"},
+ {id:"P010",name:"Joko Susilo",age:67,session:"Siang",time:"13.00",machine:"HD-04",duration:"4 jam",status:"Terjadwal"},
+ {id:"P011",name:"Karin Amelia",age:55,session:"Siang",time:"13.15",machine:"HD-05",duration:"4 jam",status:"Terjadwal"},
+ {id:"P012",name:"Lukman Hakim",age:60,session:"Siang",time:"13.15",machine:"HD-06",duration:"4 jam",status:"Terjadwal"},
+ {id:"P013",name:"Maya Safitri",age:47,session:"Siang",time:"13.30",machine:"HD-01",duration:"4 jam",status:"Terjadwal"},
+ {id:"P014",name:"Nanda Putri",age:53,session:"Siang",time:"13.30",machine:"HD-02",duration:"4 jam",status:"Proses"},
+ {id:"P015",name:"Oki Ramadhan",age:58,session:"Siang",time:"14.00",machine:"HD-03",duration:"4 jam",status:"Terjadwal"},
+ {id:"P016",name:"Putri Ayu",age:44,session:"Siang",time:"14.00",machine:"HD-04",duration:"4 jam",status:"Terjadwal"}
+];
+
+function render(){
+ const search=document.getElementById("search").value.toLowerCase();
+ const session=document.getElementById("sessionFilter").value;
+ const status=document.getElementById("statusFilter").value;
+ const machine=document.getElementById("machineFilter").value;
+ const filtered=schedules.filter(x=>
+   (!search || x.name.toLowerCase().includes(search) || x.id.toLowerCase().includes(search)) &&
+   (!session || x.session===session) && (!status || x.status===status) && (!machine || x.machine===machine)
+ );
+ document.getElementById("scheduleBody").innerHTML=filtered.map((x,i)=>`
+  <tr><td>${i+1}</td><td>${x.id}</td><td><strong>${x.name}</strong></td><td>${x.age}</td>
+  <td><span class="session">${x.session}</span></td><td>${x.time}</td><td class="machine">${x.machine}</td>
+  <td>${x.duration}</td><td><span class="status ${x.status.toLowerCase()}">${x.status}</span></td></tr>
+ `).join("") || `<tr><td colspan="9" style="text-align:center;padding:25px">Data tidak ditemukan.</td></tr>`;
+
+ document.getElementById("totalPatients").textContent=schedules.length;
+ document.getElementById("morningCount").textContent=schedules.filter(x=>x.session==="Pagi").length;
+ document.getElementById("afternoonCount").textContent=schedules.filter(x=>x.session==="Siang").length;
+ document.getElementById("usedMachines").textContent=[...new Set(schedules.filter(x=>x.status!=="Batal").map(x=>x.machine))].length+"/6";
+
+ const alerts=[];
+ const canceled=schedules.filter(x=>x.status==="Batal");
+ if(canceled.length) alerts.push(`${canceled.length} pasien berstatus batal: ${canceled.map(x=>x.name).join(", ")}.`);
+ const machineLoad={};
+ schedules.filter(x=>x.status!=="Batal").forEach(x=>machineLoad[x.machine]=(machineLoad[x.machine]||0)+1);
+ Object.entries(machineLoad).forEach(([m,n])=>{if(n>=3) alerts.push(`${m} memiliki ${n} jadwal hari ini dan perlu diperhatikan.`)});
+ document.getElementById("alertList").innerHTML=alerts.map(a=>`<li>${a}</li>`).join("") || "<li>Tidak ada peringatan.</li>";
+}
+function resetFilter(){
+ document.getElementById("search").value="";
+ document.getElementById("sessionFilter").value="";
+ document.getElementById("statusFilter").value="";
+ document.getElementById("machineFilter").value="";
+ render();
+}
+["search","sessionFilter","statusFilter","machineFilter"].forEach(id=>document.getElementById(id).addEventListener("input",render));
+render();
+</script>
+</body>
+</html>
